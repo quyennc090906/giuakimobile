@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "SwiftShop",
+    "slug": "swiftshop-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": { "supportsTablet": true },
+    "android": {
+      "package": "com.swiftshop.mobile",
+      "permissions": ["CAMERA", "VIBRATE"],
+      "usesCleartextTraffic": true,
+      "adaptiveIcon": { "backgroundColor": "#a45f46" }
+    },
+    "plugins": [
+      ["expo-camera", { "cameraPermission": "SwiftShop cần camera để quét mã vạch sản phẩm.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }],
+      "expo-sqlite"
+    ],
+    "extra": {}
+  }
+}
