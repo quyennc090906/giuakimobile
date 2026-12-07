@@ -1,6 +1,7 @@
 ﻿import { Router } from 'express'
 import { db } from '../database/db.js'
 import { createPayment, checkStatus } from '../services/paymentService.js'
+import { canAccessOrder } from '../services/orderAccess.js'
 
 const router = Router()
 
@@ -20,17 +21,18 @@ function isValidPhone(phone) {
   return digits.length === 10
 }
 
-router.get('/', (_req, res) => {
-  const rows = _req.user
-    ? db.prepare('SELECT * FROM Orders WHERE user_id=? ORDER BY created_at DESC').all(_req.user.id)
-    : db.prepare('SELECT * FROM Orders ORDER BY created_at DESC').all()
+router.get('/', (req, res) => {
+  if (!req.user) return res.json([])
+  const rows = req.user.role === 'admin'
+    ? db.prepare('SELECT * FROM Orders ORDER BY created_at DESC').all()
+    : db.prepare('SELECT * FROM Orders WHERE user_id=? ORDER BY created_at DESC').all(req.user.id)
   res.json(rows.map(includeItems))
 })
 
 router.get('/:id', (req, res) => {
   const o = db.prepare('SELECT * FROM Orders WHERE id=?').get(req.params.id)
-  if (!o) return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' })
-  if (req.user && o.user_id && o.user_id !== req.user.id && !['admin'].includes(req.user.role)) return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' })
+  const access = canAccessOrder(req.user, o)
+  if (!access.allowed) return res.status(access.status).json({ error: access.error })
   res.json(includeItems(o))
 })
 
@@ -147,6 +149,9 @@ router.post('/', (req, res) => {
 router.patch('/:id/cancel', (req, res) => {
   const order = db.prepare('SELECT * FROM Orders WHERE id=?').get(req.params.id)
   if (!order) return res.status(404).json({ error: 'Không tìm thấy đơn hàng.' })
+  if (order.user_id != null && (!req.user || (req.user.id !== order.user_id && req.user.role !== 'admin'))) {
+    return res.status(req.user ? 403 : 401).json({ error: 'Bạn không có quyền hủy đơn hàng này.' })
+  }
   if (order.status === 'Đã hủy') return res.json(includeItems(order))
   if (order.status !== 'Chờ xác nhận') {
     return res.status(400).json({ error: 'Chỉ có thể hủy đơn hàng đang chờ xác nhận.' })

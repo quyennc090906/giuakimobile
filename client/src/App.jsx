@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
 import Header from './components/Header'
 import Footer from './components/Footer'
-import ToastHost from './components/Toast'
+import ToastHost, { toast } from './components/Toast'
 import SyncManager from './SyncManager'
 import Loading from './components/Loading'
 import './styles.css'
@@ -18,6 +18,8 @@ const OrderDetail = lazy(() => import('./pages/OrderDetail'))
 const Scan = lazy(() => import('./pages/Scan'))
 const Sell = lazy(() => import('./pages/Sell'))
 const Profile = lazy(() => import('./pages/Profile'))
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
 const Shop = lazy(() => import('./pages/Shop'))
 const SellerDashboard = lazy(() => import('./pages/SellerDashboard'))
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -31,6 +33,12 @@ function ScrollToTop() {
 }
 
 function Shell() {
+  useEffect(() => {
+    const onUnauthorized = () => toast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.', 'error')
+    window.addEventListener('swiftshop:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('swiftshop:unauthorized', onUnauthorized)
+  }, [])
+
   return (
     <>
       <ScrollToTop />
@@ -49,6 +57,8 @@ function Shell() {
           <Route path="/scan" element={<Scan />} />
           <Route path="/sell" element={<Sell />} />
           <Route path="/account" element={<Profile />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
           <Route path="/shop/:slug" element={<Shop />} />
           <Route path="/seller" element={<SellerDashboard />} />
           <Route path="*" element={<NotFound />} />

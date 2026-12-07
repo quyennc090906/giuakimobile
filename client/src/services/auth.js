@@ -1,26 +1,28 @@
 import { api } from './api'
+import { useAuthStore } from '../stores/auth'
 
-export const getSession = () => {
-  try { return JSON.parse(localStorage.getItem('swiftshop-session') || 'null') } catch { return null }
-}
-
-const saveSession = (data) => {
-  localStorage.setItem('swiftshop-token', data.token)
-  localStorage.setItem('swiftshop-session', JSON.stringify(data.user))
-  window.dispatchEvent(new Event('swiftshop:session'))
-  return data.user
-}
+export const getSession = () => useAuthStore.getState().user
 
 export async function registerAccount(form) {
   const { data } = await api.post('/auth/register', form)
-  return saveSession(data)
+  useAuthStore.getState().setSession(data)
+  return data.user
 }
+
 export async function loginAccount(form) {
   const { data } = await api.post('/auth/login', form)
-  return saveSession(data)
+  useAuthStore.getState().setSession(data)
+  return data.user
 }
+
 export async function logoutAccount() {
-  localStorage.removeItem('swiftshop-token')
-  localStorage.removeItem('swiftshop-session')
-  window.dispatchEvent(new Event('swiftshop:session'))
+  try {
+    if (useAuthStore.getState().token) {
+      await api.post('/auth/logout')
+    }
+  } catch {
+    /* ignore network/token errors during logout */
+  } finally {
+    useAuthStore.getState().clearSession()
+  }
 }

@@ -2,13 +2,14 @@ import { Router } from 'express'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { db } from '../database/db.js'
 import { checkStatus, confirm, createPayment } from '../services/paymentService.js'
+import { canAccessOrder } from '../services/orderAccess.js'
 import { requireAuth, requireRole } from '../middleware/auth.js'
 
 const router = Router()
 const mayRead = (req, res, orderId) => {
   const order = db.prepare('SELECT * FROM Orders WHERE id=?').get(orderId)
-  if (!order) { res.status(404).json({ error: 'Không tìm thấy đơn hàng.' }); return null }
-  if (order.user_id && req.user?.id !== order.user_id && req.user?.role !== 'admin') { res.status(404).json({ error: 'Không tìm thấy giao dịch.' }); return null }
+  const access = canAccessOrder(req.user, order)
+  if (!access.allowed) { res.status(access.status).json({ error: access.error }); return null }
   return order
 }
 

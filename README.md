@@ -76,13 +76,17 @@ Mặc định client dùng proxy Vite `/api` sang `http://localhost:4000`. Có t
 
 ### Tài khoản và hồ sơ (Phần 1)
 
-- Đăng ký/đăng nhập tại **Tài khoản**. Mật khẩu được băm bằng bcrypt; API cấp JWT 7 ngày, client gửi bằng `Authorization: Bearer`. Đăng xuất xóa token khỏi trình duyệt.
-- Đặt `JWT_SECRET` trong `server/.env` thành chuỗi ngẫu nhiên dài trước khi triển khai. Giá trị dự phòng chỉ dành cho phát triển cục bộ.
-- Hồ sơ người mua lưu tên, số điện thoại, ảnh đại diện dạng URL và sổ địa chỉ; địa chỉ mặc định được điền vào checkout khi đăng nhập. Có thể đổi mật khẩu và đặt/xóa địa chỉ.
-- Tài khoản đăng ký mới có vai trò `buyer`. Đơn đặt khi đăng nhập được gắn với tài khoản; khách vẫn đặt COD và dùng lịch sử lưu trên thiết bị như trước.
-- SQLite bổ sung `Users`, `Addresses` và cột tùy chọn `Orders.user_id` theo kiểu migration không xóa dữ liệu hiện có.
+- Đăng ký/đăng nhập tại trang **Đăng nhập** (`/login`), **Đăng ký** (`/register`) hoặc qua nút tài khoản trên thanh đầu trang. Mật khẩu tối thiểu 8 ký tự được băm bằng bcrypt (`password_hash` không bao giờ trả ra API); API cấp JWT 7 ngày, client lưu qua Zustand (`useAuthStore`), Axios tự gắn `Authorization: Bearer` và tự đăng xuất khi gặp `401`.
+- Đặt `JWT_SECRET` trong `server/.env` thành chuỗi ngẫu nhiên dài trước khi triển khai (xem `server/.env.example`). Giá trị dự phòng chỉ dành cho phát triển cục bộ.
+- Các endpoint `/api/auth` có giới hạn tần suất (rate limit) theo IP để chống thử mật khẩu hàng loạt.
+- Hồ sơ người mua (`/account`) hỗ trợ sửa tên, số điện thoại, ảnh đại diện dạng URL, đổi mật khẩu và sổ địa chỉ nhiều địa chỉ (đặt mặc định, xóa); địa chỉ mặc định tự điền ở Checkout khi đã đăng nhập.
+- Tài khoản đăng ký mới có vai trò `buyer`. Đơn đặt khi đăng nhập được gắn `Orders.user_id`; khách chưa đăng nhập vẫn đặt COD và dùng lịch sử lưu trên thiết bị như trước. `GET /api/orders` chỉ trả đơn của tài khoản đang đăng nhập (khách nhận `[]` từ server và dùng bản sao cục bộ); đơn hàng và thanh toán có `user_id` chỉ đọc được bởi chủ đơn, shop có sản phẩm trong đơn hoặc `admin`.
+- SQLite tự seed 3 tài khoản mẫu khi khởi động (migration an toàn, không xóa dữ liệu cũ), cùng mật khẩu `SwiftShop@123`:
+  - `buyer@demo.vn` (vai trò `buyer`)
+  - `seller@demo.vn` (vai trò `seller`)
+  - `admin@demo.vn` (vai trò `admin`)
 
-API tài khoản: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PATCH /api/auth/me`, `PATCH /api/auth/password`, `POST /api/auth/addresses`, `PATCH /api/auth/addresses/:id/default`, `DELETE /api/auth/addresses/:id`. Endpoint hồ sơ và địa chỉ yêu cầu JWT.
+API tài khoản: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/me`, `PATCH /api/auth/password`, `POST /api/auth/addresses`, `PATCH /api/auth/addresses/:id/default`, `DELETE /api/auth/addresses/:id`. Endpoint hồ sơ và địa chỉ yêu cầu JWT (`requireAuth`); phân quyền vai trò dùng `requireRole`.
 
 ### Thanh toán QR / Chuyển khoản (Phần 2)
 

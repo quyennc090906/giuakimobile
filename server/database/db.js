@@ -1,6 +1,7 @@
 ﻿import { DatabaseSync } from 'node:sqlite'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import bcrypt from 'bcryptjs'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const dbPath = process.env.DB_PATH || path.join(here, 'swiftshop.sqlite')
 export const db = new DatabaseSync(dbPath)
@@ -77,6 +78,25 @@ if (!count) {
     const colorData = colorNames.map(c => ({ name:c, hex:colors[c] || `hsl(${hue},35%,55%)` }))
     insert.run(name,description,price,image,categories.find(c => c[1] === category)?.[0] || 1,barcode,JSON.stringify(colorData),JSON.stringify(sizes),isNew,featured)
   })
+}
+
+const demoAccounts = [
+  ['Người mua Demo', 'buyer@demo.vn', '0900000001', 'buyer'],
+  ['Người bán Demo', 'seller@demo.vn', '0900000002', 'seller'],
+  ['Quản trị viên', 'admin@demo.vn', '0900000003', 'admin']
+]
+const findDemoUser = db.prepare('SELECT id FROM Users WHERE email=?')
+const insertDemoUser = db.prepare('INSERT INTO Users(name,email,phone,password_hash,role,created_at) VALUES(?,?,?,?,?,?)')
+const insertDemoAddress = db.prepare('INSERT INTO Addresses(user_id,recipient,phone,address,is_default) VALUES(?,?,?,?,1)')
+let demoHash = null
+for (const [name, email, phone, role] of demoAccounts) {
+  if (!findDemoUser.get(email)) {
+    demoHash ||= bcrypt.hashSync('SwiftShop@123', 10)
+    const info = insertDemoUser.run(name, email, phone, demoHash, role, new Date().toISOString())
+    if (role === 'buyer') {
+      insertDemoAddress.run(info.lastInsertRowid, name, phone, '123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh')
+    }
+  }
 }
 export function parseProduct(row) {
   if (!row) return null

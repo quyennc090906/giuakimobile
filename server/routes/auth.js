@@ -2,13 +2,25 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { db } from '../database/db.js'
 import { requireAuth, signToken } from '../middleware/auth.js'
+import { createRateLimiter } from '../middleware/rateLimit.js'
 
 const router = Router()
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.AUTH_RATE_LIMIT_MAX) || 120,
+  message: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.'
+})
+const strictAuthLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.AUTH_STRICT_RATE_LIMIT_MAX) || 20,
+  message: 'Quá nhiều lần thử đăng nhập hoặc đăng ký. Vui lòng thử lại sau 15 phút.'
+})
+router.use(authLimiter)
 const publicUser = (user) => ({ id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role, avatar: user.avatar || '' })
 const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim())
 const validPhone = (v) => !v || /^\d{10}$/.test(String(v).replace(/\D/g, ''))
 
-router.post('/register', async (req, res) => {
+router.post('/register', strictAuthLimiter, async (req, res) => {
   const { name, email, phone = '', password } = req.body || {}
   if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 120 || !validEmail(email) || !validPhone(phone) || typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: 'Nhập họ tên, email hợp lệ, số điện thoại 10 số và mật khẩu từ 8 ký tự.' })
@@ -24,12 +36,16 @@ router.post('/register', async (req, res) => {
   }
 })
 
-router.post('/login', async (req, res) => {
+router.post('/login', strictAuthLimiter, async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase()
   const password = req.body?.password
   const user = db.prepare('SELECT * FROM Users WHERE email=?').get(email)
   if (!user || typeof password !== 'string' || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ error: 'Email hoặc mật khẩu chưa đúng.' })
   res.json({ token: signToken(user), user: publicUser(user) })
+})
+
+router.post('/logout', (_req, res) => {
+  res.json({ ok: true })
 })
 
 router.get('/me', requireAuth, (req, res) => {

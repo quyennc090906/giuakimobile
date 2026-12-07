@@ -1,8 +1,11 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ShoppingBag, Search, ScanLine, Menu, X, Store, Heart, UserRound } from 'lucide-react'
+import { ShoppingBag, Search, ScanLine, Menu, X, Store, Heart, UserRound, ChevronDown, PackageCheck, LogOut } from 'lucide-react'
 import { useCartStore } from '../stores/cart'
 import { useFavoritesStore } from '../stores/favorites'
+import { useAuthStore } from '../stores/auth'
+import { logoutAccount } from '../services/auth'
+import { toast } from './Toast'
 
 const categories = [
   ['Thời trang', 1],
@@ -14,10 +17,13 @@ const categories = [
 export default function Header() {
   const count = useCartStore((s) => s.items.reduce((n, i) => n + i.quantity, 0))
   const favCount = useFavoritesStore((s) => s.ids.length)
+  const user = useAuthStore((s) => s.user)
   const [params] = useSearchParams()
   const location = useLocation()
   const [query, setQuery] = useState(params.get('q') || '')
   const [open, setOpen] = useState(false)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const userMenuRef = useRef(null)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -26,7 +32,26 @@ export default function Header() {
 
   useEffect(() => {
     setOpen(false)
+    setUserMenuOpen(false)
   }, [location.pathname, location.search])
+
+  useEffect(() => {
+    if (!userMenuOpen) return
+    const onDown = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false)
+      }
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') setUserMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [userMenuOpen])
 
   const search = (e) => {
     e.preventDefault()
@@ -35,15 +60,26 @@ export default function Header() {
     setOpen(false)
   }
 
+  const handleLogout = async () => {
+    setUserMenuOpen(false)
+    setOpen(false)
+    await logoutAccount()
+    toast('Đã đăng xuất.')
+    if (location.pathname === '/account' || location.pathname === '/seller') {
+      navigate('/')
+    }
+  }
+
   const activeCategory = location.pathname === '/products' ? params.get('category') : null
   const isAllProducts =
     location.pathname === '/products' && !activeCategory && params.get('favorites') !== 'true'
   const isFav = location.pathname === '/products' && params.get('favorites') === 'true'
+  const isAuthPage = location.pathname === '/account' || location.pathname === '/login' || location.pathname === '/register'
 
   return (
     <>
       <div className="topline">
-        Miễn phí giao hàng toàn quốc <span>·</span> Thanh toán COD an toàn khi nhận hàng
+        Miễn phí giao hàng toàn quốc <span>·</span> Thanh toán COD & VietQR an toàn
       </div>
       <header className="site-header">
         <div className="container header-main">
@@ -75,14 +111,52 @@ export default function Header() {
             <button type="submit">Tìm kiếm</button>
           </form>
           <div className="header-actions">
-            <Link
-              className={`scan-link ${location.pathname === '/account' ? 'active' : ''}`}
-              to="/account"
-              aria-label="Trang cá nhân"
-            >
-              <UserRound size={19} />
-              <span>Tài khoản</span>
-            </Link>
+            {user ? (
+              <div className="user-menu-wrap" ref={userMenuRef}>
+                <button
+                  type="button"
+                  className={`scan-link user-menu-btn ${isAuthPage ? 'active' : ''}`}
+                  aria-haspopup="menu"
+                  aria-expanded={userMenuOpen}
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                >
+                  <UserRound size={19} />
+                  <span className="user-menu-name">{user.name}</span>
+                  <ChevronDown size={14} />
+                </button>
+                {userMenuOpen && (
+                  <div className="user-menu-dropdown" role="menu">
+                    <div className="user-menu-head">
+                      <b>{user.name}</b>
+                      <small>{user.email}</small>
+                    </div>
+                    <Link role="menuitem" to="/account">
+                      <UserRound size={15} /> Hồ sơ
+                    </Link>
+                    <Link role="menuitem" to="/orders">
+                      <PackageCheck size={15} /> Đơn hàng
+                    </Link>
+                    {(user.role === 'seller' || user.role === 'admin') && (
+                      <Link role="menuitem" to="/seller">
+                        <Store size={15} /> Kênh người bán
+                      </Link>
+                    )}
+                    <button type="button" role="menuitem" className="user-menu-logout" onClick={handleLogout}>
+                      <LogOut size={15} /> Đăng xuất
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                className={`scan-link ${isAuthPage ? 'active' : ''}`}
+                to="/login"
+                aria-label="Đăng nhập"
+              >
+                <UserRound size={19} />
+                <span>Đăng nhập</span>
+              </Link>
+            )}
             <Link
               className={`scan-link ${location.pathname === '/scan' ? 'active' : ''}`}
               to="/scan"
@@ -146,12 +220,38 @@ export default function Header() {
             >
               Đăng ký bán hàng
             </Link>
-            <Link
-              className={`mobile-only-nav ${location.pathname === '/account' ? 'active' : ''}`}
-              to="/account"
-            >
-              Trang cá nhân
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  className={`mobile-only-nav ${location.pathname === '/account' ? 'active' : ''}`}
+                  to="/account"
+                >
+                  Hồ sơ ({user.name})
+                </Link>
+                <button
+                  type="button"
+                  className="mobile-only-nav mobile-nav-btn"
+                  onClick={handleLogout}
+                >
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  className={`mobile-only-nav ${location.pathname === '/login' ? 'active' : ''}`}
+                  to="/login"
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  className={`mobile-only-nav ${location.pathname === '/register' ? 'active' : ''}`}
+                  to="/register"
+                >
+                  Đăng ký
+                </Link>
+              </>
+            )}
             <Link className={`mobile-only-nav ${isFav ? 'active' : ''}`} to="/products?favorites=true">
               Sản phẩm yêu thích ({favCount})
             </Link>

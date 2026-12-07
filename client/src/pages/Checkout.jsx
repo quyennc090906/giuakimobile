@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ShieldCheck, ShoppingBag, Check, WifiOff } from 'lucide-react'
 import { useCartStore } from '../stores/cart'
+import { useAuthStore } from '../stores/auth'
 import { api, money, imageFallback, getError, isValidPhone } from '../services/api'
 import { createOrderPayload, placeOrder } from '../services/orders'
 import { toast } from '../components/Toast'
@@ -9,6 +10,7 @@ import { getCustomerProfile, saveCustomerProfile } from '../services/profile'
 import QrPaymentBox from '../components/QrPaymentBox'
 
 export default function Checkout() {
+  const token = useAuthStore((s) => s.token)
   const items = useCartStore((s) => s.items)
   const clear = useCartStore((s) => s.clear)
   const total = items.reduce((n, i) => n + i.price * i.quantity, 0)
@@ -31,12 +33,12 @@ export default function Checkout() {
   }, [])
 
   useEffect(() => {
-    if (!localStorage.getItem('swiftshop-token')) return
+    if (!token) return
     api.get('/auth/me').then(({ data }) => {
       const address = data.addresses.find((item) => item.is_default) || data.addresses[0]
       setForm((current) => ({ ...current, customer_name: address?.recipient || data.user.name || current.customer_name, phone: address?.phone || data.user.phone || current.phone, address: address?.address || current.address }))
     }).catch(() => {})
-  }, [])
+  }, [token])
 
   const update = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value })
